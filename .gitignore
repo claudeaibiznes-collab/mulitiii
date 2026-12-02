@@ -1,24 +1,3 @@
-# Dependencies (og'ir papka, hech qachon commit qilinmaydi)
-node_modules/
-
-# Maxfiy sozlamalar
+node_modules
 .env
-.env.*
-!.env.example
-
-# Lokal baza
 data.db*
-*.db
-*.sqlite
-
-# Loglar va vaqtinchalik fayllar
-*.log
-npm-debug.log*
-.cache/
-tmp/
-
-# Tizim va muharrir fayllari
-.DS_Store
-Thumbs.db
-.vscode/
-.idea/
