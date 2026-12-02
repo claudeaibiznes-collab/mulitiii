@@ -12,11 +12,17 @@ await db.exec(`
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT, email TEXT UNIQUE, password TEXT, role TEXT DEFAULT 'user', created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS tests(id INTEGER PRIMARY KEY, section TEXT, title TEXT, content TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS results(id INTEGER PRIMARY KEY, user_id INTEGER, test_id INTEGER, section TEXT, score INTEGER, level TEXT, detail TEXT, mock_id TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS feedback(id INTEGER PRIMARY KEY, user_id INTEGER, rating INTEGER, message TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 `);
 
 if (!(await db.prepare('SELECT COUNT(*) c FROM tests').get()).c) {
   const ins = db.prepare('INSERT INTO tests(section,title,content) VALUES(?,?,?)');
   for (const t of require('./seed')) await ins.run(t.section, t.title, JSON.stringify(t.content));
+}
+{ // qo'shimcha testlarni (nomi bo'yicha) qo'shish
+  const have = new Set((await db.prepare('SELECT title FROM tests').all()).map(r => r.title));
+  const ins = db.prepare('INSERT INTO tests(section,title,content) VALUES(?,?,?)');
+  for (const t of require('./seed_extra')) if (!have.has(t.title)) await ins.run(t.section, t.title, JSON.stringify(t.content));
 }
 const adminEmail = (process.env.ADMIN_EMAIL || 'admin@example.com').toLowerCase();
 if (!(await db.prepare('SELECT id FROM users WHERE email=?').get(adminEmail))) {
@@ -162,6 +168,20 @@ app.get('/api/results/:id', auth, async (req, res) => {
   res.json(r);
 });
 
+// ---------- Fikr-mulohaza (foydalanuvchi) ----------
+app.post('/api/feedback', auth, async (req, res) => {
+  const rating = parseInt(req.body.rating, 10);
+  const message = String(req.body.message || '').trim();
+  if (!(rating >= 1 && rating <= 5)) return res.status(400).json({ error: 'Baho (1-5 yulduz) tanlang' });
+  if (message.length < 3) return res.status(400).json({ error: 'Fikringizni yozing (kamida 3 belgi)' });
+  if (message.length > 1000) return res.status(400).json({ error: 'Fikr 1000 belgidan oshmasin' });
+  // spamdan himoya: bir foydalanuvchi sutkasiga ko'pi bilan 5 ta
+  const today = await db.prepare(`SELECT COUNT(*) c FROM feedback WHERE user_id=? AND created_at >= datetime('now','-1 day')`).get(req.user.id);
+  if (today.c >= 5) return res.status(429).json({ error: 'Bugungi limit tugadi. Ertaga yana yozing' });
+  await db.prepare('INSERT INTO feedback(user_id,rating,message) VALUES(?,?,?)').run(req.user.id, rating, message);
+  res.json({ ok: true });
+});
+
 // ---------- Admin ----------
 app.get('/api/admin/stats', auth, admin, async (req, res) => {
   const one = q => db.prepare(q).get();
@@ -170,6 +190,8 @@ app.get('/api/admin/stats', auth, admin, async (req, res) => {
     users: (await one(`SELECT COUNT(*) c FROM users WHERE role='user'`)).c,
     attempts: (await one('SELECT COUNT(*) c FROM results')).c,
     tests: (await one('SELECT COUNT(*) c FROM tests')).c,
+    feedbacks: (await one('SELECT COUNT(*) c FROM feedback')).c,
+    avgRating: (await one('SELECT ROUND(AVG(rating),1) a FROM feedback')).a,
     activeToday: (await one(`SELECT COUNT(DISTINCT user_id) c FROM results WHERE date(created_at)=date('now')`)).c,
     bySection: await all('SELECT section, COUNT(*) attempts, ROUND(AVG(score),1) avg, MAX(score) best FROM results GROUP BY section'),
     levels: await all('SELECT level, COUNT(*) c FROM results GROUP BY level'),
@@ -184,6 +206,15 @@ app.get('/api/admin/users', auth, admin, async (req, res) => {
 });
 app.get('/api/admin/results', auth, admin, async (req, res) => {
   res.json(await db.prepare(`SELECT r.id,r.section,r.score,r.level,r.created_at,u.name,u.email,t.title FROM results r LEFT JOIN users u ON u.id=r.user_id LEFT JOIN tests t ON t.id=r.test_id ORDER BY r.id DESC LIMIT 200`).all());
+});
+app.get('/api/admin/feedback', auth, admin, async (req, res) => {
+  const items = await db.prepare(`SELECT f.id,f.rating,f.message,f.created_at,u.name,u.email FROM feedback f LEFT JOIN users u ON u.id=f.user_id ORDER BY f.id DESC LIMIT 500`).all();
+  const sum = await db.prepare('SELECT COUNT(*) c, ROUND(AVG(rating),1) avg FROM feedback').get();
+  res.json({ items, count: sum.c, avg: sum.avg });
+});
+app.delete('/api/admin/feedback/:id', auth, admin, async (req, res) => {
+  await db.prepare('DELETE FROM feedback WHERE id=?').run(req.params.id);
+  res.json({ ok: true });
 });
 app.post('/api/admin/tests', auth, admin, async (req, res) => {
   const { section, title, content } = req.body;
