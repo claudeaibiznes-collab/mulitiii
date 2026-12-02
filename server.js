@@ -19,11 +19,6 @@ if (!(await db.prepare('SELECT COUNT(*) c FROM tests').get()).c) {
   const ins = db.prepare('INSERT INTO tests(section,title,content) VALUES(?,?,?)');
   for (const t of require('./seed')) await ins.run(t.section, t.title, JSON.stringify(t.content));
 }
-{ // qo'shimcha testlarni (nomi bo'yicha) qo'shish
-  const have = new Set((await db.prepare('SELECT title FROM tests').all()).map(r => r.title));
-  const ins = db.prepare('INSERT INTO tests(section,title,content) VALUES(?,?,?)');
-  for (const t of require('./seed_extra')) if (!have.has(t.title)) await ins.run(t.section, t.title, JSON.stringify(t.content));
-}
 const adminEmail = (process.env.ADMIN_EMAIL || 'admin@example.com').toLowerCase();
 if (!(await db.prepare('SELECT id FROM users WHERE email=?').get(adminEmail))) {
   await db.prepare('INSERT INTO users(name,email,password,role) VALUES(?,?,?,?)')

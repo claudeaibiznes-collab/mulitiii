@@ -8,7 +8,6 @@ const SEC = {
   writing: ['Writing', 'Xat va esse yozing — AI tekshiradi'],
   speaking: ['Speaking', 'Mikrofonga gapiring — AI baholaydi']
 };
-const ICON = { listening: '🎧', reading: '📖', writing: '✍️', speaking: '🎙️' };
 const ORDER = ['listening', 'reading', 'writing', 'speaking'];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const levelOf = s => s >= 65 ? 'C1' : s >= 51 ? 'B2' : s >= 38 ? 'B1' : 'B1 dan past';
@@ -70,7 +69,7 @@ function logout() { localStorage.removeItem('token'); S.token = null; S.user = n
 function auth(mode = 'login') {
   header();
   const reg = mode === 'register';
-  app.innerHTML = `<div class="auth"><div><span class="pill">✦ CEFR · MULTILEVEL · AI</span><p class="big">75<small>CEFR Multilevel imtihoniga tayyorlaning: AI ekzaminator, real mock testlar va aniq ball.</small></p><div class="chips"><span>Listening</span><span>Reading</span><span>Writing</span><span>Speaking</span></div></div>
+  app.innerHTML = `<div class="auth"><div><p class="big">75<small>CEFR Multilevel imtihoniga tayyorlaning: Listening, Reading, Writing, Speaking va to'liq mock testlar.</small></p></div>
   <form class="card" onsubmit="return doAuth(event,'${mode}')">
     <h2>${reg ? 'Ro\'yxatdan o\'tish' : 'Kirish'}</h2><div id="err"></div>
     ${reg ? '<label for="n">Ism</label><input id="n" required>' : ''}
@@ -95,10 +94,10 @@ async function doAuth(ev, mode) {
 // ---------- Home ----------
 async function home() {
   header(); M = null; stopMedia();
-  app.innerHTML = `<h1>Salom, <em>${esc(S.user.name)}</em> 👋</h1><p class="muted">Bo'limni tanlang yoki to'liq mock testni boshlang. Har bo'lim 75 balldan baholanadi.</p>
-  <div class="card mock"><div><h3 style="margin:0 0 4px">🚀 To'liq Mock test</h3><span class="muted" style="color:#b9c5dc">Listening → Reading → Writing → Speaking, umumiy ball va daraja bilan</span></div>
+  app.innerHTML = `<h1>Salom, ${esc(S.user.name)}</h1><p class="muted">Bo'limni tanlang yoki to'liq mock testni boshlang. Har bo'lim 75 balldan baholanadi.</p>
+  <div class="card mock"><div><h3 style="margin:0 0 4px">To'liq Mock test</h3><span class="muted" style="color:#b9c5dc">Listening → Reading → Writing → Speaking, umumiy ball va daraja bilan</span></div>
   <button class="btn" onclick="startMock()">Mockni boshlash</button></div>
-  <div class="grid g4">${ORDER.map(k => `<button class="sec ${k}" onclick="list('${k}')"><i class="ic">${ICON[k]}</i><b>${SEC[k][0]}</b><span>${SEC[k][1]}</span></button>`).join('')}</div>
+  <div class="grid g4">${ORDER.map(k => `<button class="sec ${k}" onclick="list('${k}')"><b>${SEC[k][0]}</b><span>${SEC[k][1]}</span></button>`).join('')}</div>
   <h2 style="margin-top:34px">So'nggi natijalar</h2><div id="recent" class="card muted">Yuklanmoqda…</div>`;
   const h = await api('/history');
   $('#recent').innerHTML = h.length ? histTable(h.slice(0, 5)) : 'Hali test topshirmagansiz. Yuqoridan bo\'limni tanlang.';
@@ -123,7 +122,7 @@ async function startMock() {
 }
 
 // ---------- Test runner ----------
-function stopMedia() { try { speechSynthesis.cancel(); } catch {} if (rec) { rec.onend = null; try { rec.stop(); } catch {} rec = null; } clearInterval(tm); clearInterval(ck); }
+function stopMedia() { try { speechSynthesis.cancel(); } catch {} if (rec) { rec.onend = null; try { rec.stop(); } catch {} rec = null; } clearInterval(tm); }
 async function openTest(id) {
   stopMedia(); plays = {};
   T = await api('/tests/' + id);
@@ -144,12 +143,10 @@ async function openTest(id) {
       <div class="row"><button class="btn red" id="rb${i}" onclick="toggleRec(${i})">Yozishni boshlash</button><span class="rec" id="dot${i}"></span><span class="muted" id="tm${i}">${p.seconds || 60} soniya</span></div>
       <textarea id="sp${i}" style="margin-top:12px;min-height:130px" placeholder="Gapirgan matningiz shu yerda paydo bo'ladi…"></textarea></div>`).join('');
   }
-  app.innerHTML = `<div class="row sp"><h1 style="margin:0">${esc(T.title)}</h1><span class="row"><span class="clock" id="clock">00:00</span>${M ? `<span class="tag ${sec}">Mock: ${M.i + 1}/${M.queue.length}</span>` : `<button class="btn alt" onclick="home()">Chiqish</button>`}</span></div>${M ? `<div class="prog"><i style="width:${M.i / M.queue.length * 100}%"></i></div>` : ''}
+  app.innerHTML = `<div class="row sp"><h1 style="margin:0">${esc(T.title)}</h1>${M ? `<span class="tag ${sec}">Mock: ${M.i + 1}/${M.queue.length}</span>` : `<button class="btn alt" onclick="home()">Chiqish</button>`}</div>
   <div id="err"></div>${body}<button class="btn" id="sub" onclick="submitTest()">Yakunlash va tekshirish</button>`;
-  window.scrollTo(0, 0); startClock();
+  window.scrollTo(0, 0);
 }
-let ck;
-function startClock() { clearInterval(ck); const t0 = Date.now(); ck = setInterval(() => { const el = $('#clock'); if (!el) return clearInterval(ck); const s = ((Date.now() - t0) / 1000) | 0; el.textContent = String(s / 60 | 0).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }, 1000); }
 let plays = {};
 function playPart(i) {
   const p = T.content.parts[i]; plays[i] = (plays[i] || 0) + 1;
@@ -218,14 +215,14 @@ function showResult(res, test) {
     if (M.i < M.queue.length - 1) next = `<button class="btn" onclick="nextMock()">Keyingi bo'lim</button>`;
     else {
       const avg = Math.round(M.results.reduce((a, r) => a + r.score, 0) / M.results.length);
-      next = `<div class="card" style="margin:16px 0"><h2>Mock natijasi</h2><p class="score"><i data-n="${avg}">0</i><span class="muted" style="font-size:1rem">/75</span></p><p><b>Umumiy daraja: ${levelOf(avg)}</b></p>
+      next = `<div class="card" style="margin:16px 0"><h2>Mock natijasi</h2><p class="score">${avg}<span class="muted" style="font-size:1rem">/75</span></p><p><b>Umumiy daraja: ${levelOf(avg)}</b></p>
       ${M.results.map(r => `<div class="row sp"><span class="tag ${r.section}">${SEC[r.section][0]}</span><b>${r.score}/75</b></div>`).join('')}</div><button class="btn" onclick="home()">Bosh sahifa</button>`;
     }
   } else next = `<div class="row"><button class="btn" onclick="home()">Bosh sahifa</button><button class="btn alt" onclick="list('${test.section}')">Boshqa test</button></div>`;
   app.innerHTML = `<span class="tag ${test.section}">${SEC[test.section][0]}</span><h1 style="margin-top:8px">${esc(test.title)}</h1>
-  <div class="card"><div class="ring"><svg viewBox="0 0 120 120"><defs><linearGradient id="rg"><stop offset="0" stop-color="#4f8cff"/><stop offset="1" stop-color="#ff5d9e"/></linearGradient></defs><circle class="bg" cx="60" cy="60" r="52"/><circle class="fg" cx="60" cy="60" r="52" pathLength="100" stroke-dasharray="0 100" data-p="${res.score / 75 * 100}"/></svg><b><i data-n="${res.score}">0</i></b><small>/ 75</small></div><p><span class="lvl">Daraja: ${esc(res.level)}</span>${isAI ? '' : ` &nbsp;·&nbsp; To'g'ri javoblar: ${d.correct}/${d.total}`}</p>${isAI ? aiBlock(d.ai) : ''}</div>
+  <div class="card"><p class="score">${res.score}<span class="muted" style="font-size:1rem">/75</span></p><p><b>Daraja: ${esc(res.level)}</b>${isAI ? '' : ` &nbsp;·&nbsp; To'g'ri javoblar: ${d.correct}/${d.total}`}</p>${isAI ? aiBlock(d.ai) : ''}</div>
   ${!isAI ? reviewBlock(test, d) : ''}<div style="margin-top:18px">${next}</div>`;
-  window.scrollTo(0, 0); afterResult(res.score, !M || M.i >= M.queue.length - 1);
+  window.scrollTo(0, 0);
 }
 function nextMock() { M.i++; openTest(M.queue[M.i]); }
 async function openResult(id) {
@@ -286,43 +283,6 @@ async function addTest() {
 async function delTest(id) { if (confirm('Test o\'chirilsinmi?')) { await api('/admin/tests/' + id, { method: 'DELETE' }); adminView('tests'); } }
 async function delFb(id) { if (confirm('Fikr o\'chirilsinmi?')) { await api('/admin/feedback/' + id, { method: 'DELETE' }); adminView('feedback'); } }
 async function delUser(id) { if (confirm('Foydalanuvchi va uning natijalari o\'chirilsinmi?')) { await api('/admin/users/' + id, { method: 'DELETE' }); adminView('users'); } }
-
-// ---------- Effektlar ----------
-function afterResult(score, final) {
-  requestAnimationFrame(() => setTimeout(() => {
-    document.querySelectorAll('.ring .fg').forEach(c => c.setAttribute('stroke-dasharray', c.dataset.p + ' 100'));
-    document.querySelectorAll('[data-n]').forEach(el => { const to = +el.dataset.n, t0 = performance.now(); const f = t => { const k = Math.min(1, (t - t0) / 1600); el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); });
-    if (score >= 51 && final) confetti();
-  }, 150));
-}
-const CF = [];
-function confetti() { const cols = ['#4f8cff', '#a46bff', '#ff5d9e', '#22d3a0', '#ffb020']; for (let i = 0; i < 160; i++) CF.push({ x: innerWidth / 2, y: innerHeight * .35, vx: (Math.random() - .5) * 18, vy: -Math.random() * 16 - 4, s: Math.random() * 8 + 4, r: Math.random() * 6, c: cols[i % 5], l: 140 + Math.random() * 60 }); }
-(function fx() {
-  document.body.insertAdjacentHTML('afterbegin', '<div class="aurora"><i></i><i></i><i></i></div><canvas id="fx"></canvas>');
-  const c = $('#fx'), x = c.getContext('2d'); let W, H, P = [], m = { x: -999, y: -999 };
-  const rs = () => { W = c.width = innerWidth; H = c.height = innerHeight; P = Array.from({ length: Math.min(80, W / 16 | 0) }, () => ({ x: Math.random() * W, y: Math.random() * H, vx: (Math.random() - .5) * .35, vy: (Math.random() - .5) * .35 })); };
-  addEventListener('resize', rs); rs();
-  const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
-  addEventListener('pointermove', e => { m.x = e.clientX; m.y = e.clientY; });
-  document.addEventListener('pointermove', e => {
-    const t = e.target.closest('.sec,.mock'); document.querySelectorAll('.tl').forEach(n => { if (n !== t) { n.style.transform = ''; n.classList.remove('tl'); } });
-    if (!t || reduce) return; const r = t.getBoundingClientRect(), px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
-    t.classList.add('tl'); t.style.transform = `perspective(800px) rotateY(${(px - .5) * 16}deg) rotateX(${(.5 - py) * 16}deg) translateY(-6px)`;
-    t.style.setProperty('--gx', px * 100 + '%'); t.style.setProperty('--gy', py * 100 + '%');
-  });
-  if (reduce) return;
-  (function loop() {
-    x.clearRect(0, 0, W, H);
-    P.forEach((p, i) => {
-      const dx = p.x - m.x, dy = p.y - m.y, d = Math.hypot(dx, dy); if (d < 140) { p.x += dx / d * 1.2; p.y += dy / d * 1.2; }
-      p.x = (p.x + p.vx + W) % W; p.y = (p.y + p.vy + H) % H;
-      x.fillStyle = 'rgba(190,200,255,.7)'; x.beginPath(); x.arc(p.x, p.y, 1.6, 0, 7); x.fill();
-      for (let j = i + 1; j < P.length; j++) { const q = P[j], e = Math.hypot(p.x - q.x, p.y - q.y); if (e < 120) { x.strokeStyle = `rgba(150,120,255,${.22 * (1 - e / 120)})`; x.beginPath(); x.moveTo(p.x, p.y); x.lineTo(q.x, q.y); x.stroke(); } }
-    });
-    for (let i = CF.length - 1; i >= 0; i--) { const f = CF[i]; f.vy += .35; f.vx *= .99; f.x += f.vx; f.y += f.vy; f.r += .2; if (--f.l < 0) { CF.splice(i, 1); continue; } x.save(); x.translate(f.x, f.y); x.rotate(f.r); x.fillStyle = f.c; x.globalAlpha = Math.min(1, f.l / 40); x.fillRect(-f.s / 2, -f.s / 4, f.s, f.s / 2); x.restore(); }
-    requestAnimationFrame(loop);
-  })();
-})();
 
 // ---------- Start ----------
 (async () => {
